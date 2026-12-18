@@ -3,7 +3,7 @@ namespace Marve\Ela\MySql;
 
 use Marve\Ela\Core\DotEnv;
 
-class Error extends ConectionIndependent
+class Error extends ConnectionIndependent
 {
     /**
      * 
@@ -16,11 +16,11 @@ class Error extends ConectionIndependent
         parent::__construct($data_base);               
         if($this->isConected($data_base))
         {
-            if($resultado = $this->conection->query("SHOW TABLES LIKE 'errores'"))
+            if($resultado = $this->connection->query("SHOW TABLES LIKE 'errores'"))
             {
                 if($resultado->num_rows == 0)
                 {
-                    $this->conection->query($this->table());
+                    $this->connection->query($this->table());
                 }
             }
         }
@@ -39,11 +39,11 @@ class Error extends ConectionIndependent
         {
             $query = "INSERT INTO errores VALUES(
 			NULL,
-			'" . $this->conection->real_escape_string($usuario) . "',
+			'" . $this->connection->real_escape_string($usuario) . "',
 			'" . date("Y-m-d H:i:s") . "',
-			'" . $this->conection->real_escape_string($donde) . "',
-			'" . $this->conection->real_escape_string($que) . "')";
-            $this->conection->query($query);
+			'" . $this->connection->real_escape_string($donde) . "',
+			'" . $this->connection->real_escape_string($que) . "')";
+            $this->connection->query($query);
         }        
     }
     

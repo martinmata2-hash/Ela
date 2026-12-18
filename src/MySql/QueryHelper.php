@@ -158,7 +158,7 @@ class QueryHelper extends Query
      */
     public function Range(int $inicio, int $cuantos)
     {
-        $this->limit("$inicio, $cuantos");
+        $this->Limit("$inicio, $cuantos");
         return $this;
     }
 

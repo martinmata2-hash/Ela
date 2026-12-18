@@ -9,7 +9,7 @@ class Single
     private static $instance;
     /**
      * Conexion a bd
-     * @var mysqli
+     * @var mysqli|null
      */
     private $con;
     private function __construct(){}
@@ -30,9 +30,20 @@ class Single
         return $db; 
     }
 
-    public static function getConection()
+    public static function getConnection()
     {       
         $db = self::initConnection();
         return $db->con;       
+    }
+
+    /**
+     * Closes the connection (useful for cleanup, e.g., application shutdown).
+     */
+    public function closeConnection(): void
+    {
+        if (self::$instance) {
+            $this::$instance->con->close();
+            $this::$instance = null;
+        }
     }
 }

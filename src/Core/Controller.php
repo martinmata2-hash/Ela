@@ -87,7 +87,7 @@ abstract class Controller
                 foreach ($data as $key => $value) 
                 {
                     if(!is_object($value))                                        
-                        $data->$key = $this->class->conection->real_escape_string($value); 
+                        $data->$key = $this->class->escape($value); 
                 }
             }
             return true;

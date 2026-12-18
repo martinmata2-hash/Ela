@@ -7,7 +7,7 @@ namespace Marve\Ela\MySql;
 use Marve\Ela\Core\DotEnv;
 use Marve\Ela\Core\Session;
 use Marve\Ela\Html\Table\Table;
-use stdClass;
+
 
 /**
  * $OBjeto->Pagination(14, true)  //Numero de records por pagina, bool render en table o en array
@@ -207,7 +207,7 @@ class Pagination extends QueryHelper
     private function Count()
     {
         $request  = $this->query("COUNT(*) as total",$this->table, $this->condition, $this->order, $this->group, $this->limit);
-        if(count($request) > 0)
+        if($request !== 0 &&count($request) > 0)
             $this->total = $request[0]->total;
         else $this->total = 0;
         $this->SetCache();        
@@ -215,7 +215,7 @@ class Pagination extends QueryHelper
 
     /**
      * Regresa links de paginacion con css boostrap
-     * @param int $paginaNumero 
+     * @param int $pageNumber 
      * @return string 
      */
     private function Boostrap($pageNumber)

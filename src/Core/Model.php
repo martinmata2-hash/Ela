@@ -46,7 +46,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
          {
             $id = $this->delete($this->table, $id, $column, $user);
             if($id == 0)
-                $this->message = $this->conection->error;
+                $this->message = $this->Error();
             return $id;
          }
          else return 0;
@@ -56,7 +56,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
      * 
      * @param string $id
      * @param string $column
-     * @param string $condicion
+     * @param string $condition
      * @return array|number|stdClass
      */
     public function get(string $id, string $column = '', string $condition = '0', string $orderby = '0')
@@ -68,7 +68,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
                 return $request;
             else 
             {
-                $this->message = $this->conection->error;
+                $this->message = $this->Error();
                 return 0;
             }        
         }
@@ -79,7 +79,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
                 return $request[0];
             else 
             {
-                $this->message = $this->conection->error;
+                $this->message = $this->Error();
                 return 0;
             }
         }
@@ -87,19 +87,19 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
 
     /**
      * Summary of getLimites
-     * @param string $condicion
+     * @param string $condition
      * @param mixed $limit
      * @param mixed $orden
      * @return array|float|int
      */
-    public function getLimites(string $condicion = "0", $limit = "0, 100", $orden = "0")
+    public function getLimites(string $condition = "0", $limit = "0, 100", $orden = "0")
     {
-        $request = $this->query("*", $this->table,$condicion, $orden, 0,$limit);
+        $request = $this->query("*", $this->table,$condition, $orden, 0,$limit);
         if(count($request) > 0)
             return $request;
         else 
         {
-            $this->message = $this->conection->error;
+            $this->message = $this->Error();
             return 0;
         }        
     }
@@ -132,9 +132,8 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
      * 
      * @param stdClass $data
      * @param string $id
-     * @param string $column
-     * @param string $condicion
-     * @param int $usuario
+     * @param string $column     
+     * @param int $user
      * @return number
      */
     public function edit(stdClass $data, string $id, string $column = '', int $user = 0)
@@ -146,11 +145,11 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
             {               
                 foreach ($data as $key=>$validar) 
                 {
-                    $data->$key = $this->conection->real_escape_string($validar);
+                    $data->$key = $this->escape($validar);
                 }
                 $id = $this->update($this->table, $data, $id, $column, $user);
                 if($id == 0)
-                    $this->message = $this->conection->error;
+                    $this->message = $this->Error();
                 return $id;
             }
             else return 0;
@@ -185,11 +184,11 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
             {               
                 foreach ($data as $key=>$validar) 
                 {
-                    $data->$key = $this->conection->real_escape_string($validar);
+                    $data->$key = $this->escape($validar);
                 }
                 $id = $this->insert($this->table, $data);
                 if($id == 0)
-                    $this->message = $this->conection->error;
+                    $this->message = $this->Error();
                 return $id;
             }
              else return 0;
@@ -206,11 +205,11 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
             {               
                 foreach ($data as $key=>$validar) 
                 {
-                    $data->$key = $this->conection->real_escape_string($validar);
+                    $data->$key = $this->escape($validar);
                 }
                 $id = $this->replace($this->table, $data);
                 if($id == 0)
-                    $this->message = $this->conection->error;
+                    $this->message = $this->Error();
                 return $id;
             }
              else return 0;
@@ -234,12 +233,12 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
 
     /**
      * Summary of existeMultiple
-     * @param mixed $condicion
+     * @param mixed $condition
      * @return bool
      */
-    public function existeMultiple($condicion)
+    public function existeMultiple($condition)
     {
-        $request = $this->query("*", $this->table, $condicion);
+        $request = $this->query("*", $this->table, $condition);
         if($request !== 0 && count($request) > 0)
             return true;
         else return false;
@@ -255,13 +254,13 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
         $sql = "INSERT into $this->table 
             SELECT * from $remote".".$this->table;";
         
-        if ($resultado = $this->conection->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->openQuery("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows > 0 && strlen($sql) > 10) $this->conection->multi_query($sql);
+            if ($resultado->num_rows > 0 && strlen($sql) > 10) $this->openQuery($sql);
         }        
-        if ($resultado = $this->conection->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->openQuery("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->conection->multi_query($update);
+            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->openQuery($update);
         }   
     }
 
@@ -274,9 +273,9 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
     {        
         $sql = $Data->sql();
         
-        if ($resultado = $this->conection->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->openQuery("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows == 0) $this->conection->multi_query($sql);
+            if ($resultado->num_rows == 0) $this->openQuery($sql);
         }               
     }
         
@@ -288,9 +287,9 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
     protected function updateTable(string $update = "")
     {        
          if($update !== "")
-        if ($resultado = $this->conection->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->openQuery("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->conection->multi_query($update);
+            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->openQuery($update);
         }   
     }
 
@@ -312,12 +311,12 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
     /**
      * Summary of Json
      * @param string $seleccionado
-     * @param string $condicion
+     * @param string $condition
      * @param string $ordered
      * @param string $limit
      * @return string
      */
-    public function Json(string $seleccionado,string $condicion = "0", string $ordered = "0", string $limit = "0")
+    public function Json(string $seleccionado,string $condition = "0", string $ordered = "0", string $limit = "0")
     {
 
     }

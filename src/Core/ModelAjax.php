@@ -47,7 +47,7 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
          {
             $id = $this->delete($this->table, $id, $column, $user);
             if($id == 0)
-                $this->message = $this->conexion->error;
+                $this->message = $this->connection->error;
             return $id;
          }
          else return 0;
@@ -69,7 +69,7 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
                 return $request;
             else 
             {
-                $this->message = $this->conexion->error;
+                $this->message = $this->connection->error;
                 return 0;
             }        
         }
@@ -80,7 +80,7 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
                 return $request[0];
             else 
             {
-                $this->message = $this->conexion->error;
+                $this->message = $this->connection->error;
                 return 0;
             }
         }
@@ -100,7 +100,7 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
             return $request;
         else 
         {
-            $this->message = $this->conexion->error;
+            $this->message = $this->connection->error;
             return 0;
         }        
     }
@@ -147,11 +147,11 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
             {               
                 foreach ($data as $key=>$validar) 
                 {
-                    $data->$key = $this->conexion->real_escape_string($validar);
+                    $data->$key = $this->connection->real_escape_string($validar);
                 }
                 $id = $this->update($this->table, $data, $id, $column, $user);
                 if($id == 0)
-                    $this->message = $this->conexion->error;
+                    $this->message = $this->connection->error;
                 return $id;
             }
             else return 0;
@@ -186,11 +186,11 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
             {               
                 foreach ($data as $key=>$validar) 
                 {
-                    $data->$key = $this->conexion->real_escape_string($validar);
+                    $data->$key = $this->connection->real_escape_string($validar);
                 }
                 $id = $this->insert($this->table, $data);
                 if($id == 0)
-                    $this->message = $this->conexion->error;
+                    $this->message = $this->connection->error;
                 return $id;
             }
              else return 0;
@@ -207,11 +207,11 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
             {               
                 foreach ($data as $key=>$validar) 
                 {
-                    $data->$key = $this->conexion->real_escape_string($validar);
+                    $data->$key = $this->connection->real_escape_string($validar);
                 }
                 $id = $this->replace($this->table, $data);
                 if($id == 0)
-                    $this->message = $this->conexion->error;
+                    $this->message = $this->connection->error;
                 return $id;
             }
              else return 0;
@@ -256,13 +256,13 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
         $sql = "INSERT into $this->table 
             SELECT * from $remote".".$this->table;";
         
-        if ($resultado = $this->conexion->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->connection->query("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows > 0 && strlen($sql) > 10) $this->conexion->multi_query($sql);
+            if ($resultado->num_rows > 0 && strlen($sql) > 10) $this->connection->multi_query($sql);
         }        
-        if ($resultado = $this->conexion->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->connection->query("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->conexion->multi_query($update);
+            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->connection->multi_query($update);
         }   
     }
 
@@ -275,9 +275,9 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
     {        
         $sql = $Data->sql();
         
-        if ($resultado = $this->conexion->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->connection->query("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows == 0) $this->conexion->multi_query($sql);
+            if ($resultado->num_rows == 0) $this->connection->multi_query($sql);
         }               
     }
         
@@ -289,9 +289,9 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
     protected function updateTable(string $update = "")
     {        
          if($update !== "")
-        if ($resultado = $this->conexion->query("SHOW TABLES LIKE '$this->table'"))
+        if ($resultado = $this->connection->query("SHOW TABLES LIKE '$this->table'"))
         {
-            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->conexion->multi_query($update);
+            if ($resultado->num_rows > 0 && strlen($update) > 10) $this->connection->multi_query($update);
         }   
     }
 

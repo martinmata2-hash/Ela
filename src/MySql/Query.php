@@ -3,7 +3,7 @@ namespace Marve\Ela\MySql;
 
 use stdClass;
 
-abstract class Query extends ConectionSingleton
+abstract class Query extends ConnectionSingleton
 {
 
     protected $error;
@@ -13,11 +13,11 @@ abstract class Query extends ConectionSingleton
     {
         $this->error = new Error();
         parent::__construct($data_base);
-        if ($this->conection->select_db($data_base))
+        if ($this->connection->select_db($data_base))
         {
-            if ($resultado = $this->conection->query("SHOW TABLES LIKE 'eliminados'"))
+            if ($resultado = $this->connection->query("SHOW TABLES LIKE 'eliminados'"))
             {
-                if ($resultado->num_rows == 0) $this->conection->query($this->sqlTable());
+                if ($resultado->num_rows == 0) $this->connection->query($this->sqlTable());
             }
         }
         $this->data_base = $data_base;
@@ -35,25 +35,25 @@ abstract class Query extends ConectionSingleton
         if ($this->selectDB($this->data_base))
         {
             $queryelements = "";
-            $query = "INSERT INTO " . $this->conection->real_escape_string($table) . " SET ";
+            $query = "INSERT INTO " . $this->connection->real_escape_string($table) . " SET ";
             foreach ($data as $key => $value)
             {
-                $key = $this->conection->real_escape_string($key);
-                $value = $this->conection->real_escape_string($value);
+                $key = $this->connection->real_escape_string($key);
+                $value = $this->connection->real_escape_string($value);
                 $queryelements .= "$key = '$value',";
             }
             $queryelements = rtrim($queryelements, ',');
             $query .= $queryelements;
             try
             {
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 if ($result !== FALSE)
                 {
-                    return $this->conection->insert_id;
+                    return $this->connection->insert_id;
                 }
                 else
                 {
-                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->conection->error);
+                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->connection->error);
                 }
             }
             catch (\Exception $e)
@@ -80,25 +80,25 @@ abstract class Query extends ConectionSingleton
         if ($this->selectDB($this->data_base))
         {
             $queryelements = "";
-            $query = "REPLACE INTO " . $this->conection->real_escape_string($table) . " SET ";
+            $query = "REPLACE INTO " . $this->connection->real_escape_string($table) . " SET ";
             foreach ($data as $key => $value)
             {
-                $key = $this->conection->real_escape_string($key);
-                $value = $this->conection->real_escape_string($value);
+                $key = $this->connection->real_escape_string($key);
+                $value = $this->connection->real_escape_string($value);
                 $queryelements .= "$key = '$value',";
             }
             $queryelements = rtrim($queryelements, ',');
             $query .= $queryelements;
             try
             {
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 if ($result !== FALSE)
                 {
-                    return $this->conection->insert_id;
+                    return $this->connection->insert_id;
                 }
                 else
                 {
-                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->conection->error, $user);
+                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->connection->error, $user);
                 }
             }
             catch (\Exception $e)
@@ -130,8 +130,8 @@ abstract class Query extends ConectionSingleton
             $query = "Update " . $table . " SET ";
             foreach ($data as $key => $value)
             {               
-                $key = $this->conection->real_escape_string($key);
-                $value = $this->conection->real_escape_string($value);
+                $key = $this->connection->real_escape_string($key);
+                $value = $this->connection->real_escape_string($value);
                 $queryelements .= "$key = '$value',";
             }
             $queryelements = rtrim($queryelements, ',');
@@ -140,7 +140,7 @@ abstract class Query extends ConectionSingleton
             // $this->error->report("aqui", $query);
             try
             {
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 if ($result !== FALSE)
                 {
                     if(is_numeric($id))
@@ -149,7 +149,7 @@ abstract class Query extends ConectionSingleton
                 }
                 else
                 {
-                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->conection->error, $user);
+                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->connection->error, $user);
                 }
             }
             catch (\Exception $e)
@@ -179,7 +179,7 @@ abstract class Query extends ConectionSingleton
             try
             {
                 $query = "DELETE FROM $table WHERE " . $column . "='$id' ";
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 if ($result !== FALSE)
                 {
                     $data = new stdClass();
@@ -191,7 +191,7 @@ abstract class Query extends ConectionSingleton
                 }
                 else
                 {
-                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->conection->error, $user);
+                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->connection->error, $user);
                 }
             }
             catch (\Exception $e)
@@ -220,14 +220,14 @@ abstract class Query extends ConectionSingleton
             try
             {
                 $query = "DELETE FROM $table WHERE $condition";
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 if ($result !== FALSE)
                 {
                     return 1;
                 }
                 else
                 {
-                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->conection->error, $user);
+                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->connection->error, $user);
                 }
             }
             catch (\Exception $e)
@@ -264,7 +264,7 @@ abstract class Query extends ConectionSingleton
                 if ($where != "0") $query .= " WHERE " . $where;
                 if ($orderby != "0") $query .= " ORDER BY " . $orderby;
                 if ($limit != 0) $query .= " Limit " . $limit;
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 //$this->error->report("optons", $query , 1);
                 while ($fila = $result->fetch_object())
                 {
@@ -310,7 +310,7 @@ abstract class Query extends ConectionSingleton
                 if ($orderby != "0") $query .= " ORDER BY " . $orderby;
                 if ($limit != "0") $query .= " Limit " . $limit;
                 //$this->error->report("aqui", $query);
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 while ($fila = $result->fetch_object())
                 {
                     $data[] = $fila;
@@ -351,14 +351,14 @@ abstract class Query extends ConectionSingleton
             //$this->error->reporte ( get_class ( $this ) . __METHOD__, $query . " ", $user );
             try
             {
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 if ($result !== FALSE)
                 {
                     return 1;
                 }
                 else
                 {
-                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->conection->error, $user);
+                    $this->error->report(get_class($this) . __METHOD__, $query . "  " . $this->connection->error, $user);
                 }
             }
             catch (\Exception $e)
@@ -390,7 +390,7 @@ abstract class Query extends ConectionSingleton
                 if($condition != 0)
                     $query .= " where $condition";
                 //$this->error->reporte("aqui", $query);
-                $result = $this->conection->query($query);
+                $result = $this->connection->query($query);
                 while ($fila = $result->fetch_object())
                 {
                     $data[] = $fila;
@@ -406,7 +406,17 @@ abstract class Query extends ConectionSingleton
             return 0;
         return 0;
     }
+
+    public function openQuery($query)
+    {
+        return $this->connection->query($query);
+    }
     
+    public function escape(string $string)
+    {
+        return $this->connection->real_escape_string($string);
+    }
+
     /**
      *
      * @return string Estructura para base de datos mysql
@@ -426,4 +436,3 @@ abstract class Query extends ConectionSingleton
         return $mysql;
     }
 }
-
