@@ -1,63 +1,60 @@
 <?php
+
 namespace Marve\Ela\Core;
 
-use Exception;
 use stdClass;
 
 /**
  * @version v2024_1
  * @author Martin Mata
- */
-
-/**
- * Convierte array a object stdclass
- * @author Martin
  *
+ * Convierte arreglos en objetos stdClass y busca propiedades en colecciones.
  */
 class ArraytoObject
 {
-    /**
-     * Converte lo contenido en post, get o un array a una clase
-     * @param array $array
-     * @param stdClass $class
-     */
-    static function convertir($array, $class = null)
+    public static function convertir(iterable $array, ?stdClass $class = null): stdClass
     {
-        if(!is_object($class))
-        {
-            $class = new stdClass();
+        $object = $class ?? new stdClass();
+
+        foreach ($array as $key => $value) {
+            $property = (string) $key;
+            $object->{$property} = is_array($value)
+                ? self::convertir($value)
+                : $value;
         }
-        try
-        {
-            foreach ($array as $key => $value)
-            {
-                if(is_array($value))
-                {
-                    $class->$key = self::convertir($value);                    
-                }
-                else $class->$key = $value;
-            }
-        }
-        catch (Exception $e)
-        {;}
-        return $class;
+
+        return $object;
     }
 
-    /**
-     * Summary of encuentra
-     * @param mixed $array
-     * @param mixed $nombre
-     * @param mixed $elemento
-     */
-    static function encuentra($array, $nombre, $elemento)
-    {
-        foreach ($array as $key => $v)
-        {
-            if($v->$nombre == $elemento)
-            {
-                return $key;                
-            }                                                
+    public static function encuentra(
+        iterable $array,
+        string $nombre,
+        mixed $elemento
+    ): int|string {
+        foreach ($array as $key => $value) {
+            if (is_array($value)) {
+                if (!array_key_exists($nombre, $value)) {
+                    continue;
+                }
+
+                $candidate = $value[$nombre];
+            } elseif (is_object($value)) {
+                $properties = get_object_vars($value);
+
+                if (!array_key_exists($nombre, $properties)) {
+                    continue;
+                }
+
+                $candidate = $properties[$nombre];
+            } else {
+                continue;
+            }
+
+            if ($candidate === $elemento) {
+                return $key;
+            }
         }
+
         return -1;
     }
 }

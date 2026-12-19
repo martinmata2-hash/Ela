@@ -10,9 +10,10 @@ use Marve\Ela\MySql\Interfaces\DataInterface;
 use Marve\Ela\MySql\Interfaces\ListInterface;
 use Marve\Ela\MySql\Pagination;
 use Marve\Ela\Validation\Validator;
+use Marve\Ela\Validation\Interfaces\ValidationModelInterface;
 use stdClass;
 
-abstract class Model extends Pagination implements DatabaseInterface, ListInterface
+abstract class Model extends Pagination implements DatabaseInterface, ListInterface, ValidationModelInterface
 {
     protected static $version = 0;
     public $table;    
@@ -64,7 +65,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
         if($id == "0")
         {
             $request = $this->query("*", $this->table,$condition, $orderby);
-            if(count($request) > 0)
+            if(is_array($request) && count($request) > 0)
                 return $request;
             else 
             {
@@ -74,8 +75,8 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
         }
         else 
         {
-            $request = $this->query("*", $this->table, "$column = '$id'");
-            if(count($request) > 0)
+            $request = $this->findByValue($column, $id);
+            if(is_array($request) && count($request) > 0)
                 return $request[0];
             else 
             {
@@ -95,7 +96,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
     public function getLimites(string $condition = "0", $limit = "0, 100", $orden = "0")
     {
         $request = $this->query("*", $this->table,$condition, $orden, 0,$limit);
-        if(count($request) > 0)
+        if(is_array($request) && count($request) > 0)
             return $request;
         else 
         {
@@ -111,6 +112,11 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
      */
     public function isValid($newModel = true)
     {
+        if (!$this->data instanceof stdClass) {
+            $this->message = 'No se han definido los datos que deben validarse.';
+            return false;
+        }
+
         //((validacion de campos))
         if($newModel)
         {
@@ -142,11 +148,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
         {
             $this->data = $data;
             if($this->isValid(false) === true)
-            {               
-                foreach ($data as $key=>$validar) 
-                {
-                    $data->$key = $this->escape($validar);
-                }
+            {
                 $id = $this->update($this->table, $data, $id, $column, $user);
                 if($id == 0)
                     $this->message = $this->Error();
@@ -181,11 +183,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
         {
             $this->data = $data;
             if($this->isValid() === true)
-            {               
-                foreach ($data as $key=>$validar) 
-                {
-                    $data->$key = $this->escape($validar);
-                }
+            {
                 $id = $this->insert($this->table, $data);
                 if($id == 0)
                     $this->message = $this->Error();
@@ -202,11 +200,7 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
         {
             $this->data = $data;
             if($this->isValid() === true)
-            {               
-                foreach ($data as $key=>$validar) 
-                {
-                    $data->$key = $this->escape($validar);
-                }
+            {
                 $id = $this->replace($this->table, $data);
                 if($id == 0)
                     $this->message = $this->Error();
@@ -225,10 +219,29 @@ abstract class Model extends Pagination implements DatabaseInterface, ListInterf
      */
     public function exists(string $column, string $valor)
     {
-        $request = $this->query("*", $this->table, "$column = '$valor'");
-        if($request !== 0 && count(value: $request) > 0)
-            return true;
-        else return false;
+        $request = $this->findByValue($column, $valor);
+        if ($request === 0) {
+            throw new \RuntimeException('No se pudo completar la consulta de unicidad.');
+        }
+        return is_array($request) && count($request) > 0;
+    }
+
+    /**
+     * Busca registros enlazando el valor y citando los identificadores SQL.
+     *
+     * @return array|int
+     */
+    protected function findByValue(string $column, string $value): array|int
+    {
+        $query = "SELECT * FROM " . $this->quoteIdentifierPath((string) $this->table)
+            . " WHERE " . $this->quoteIdentifierPath($column) . " = ?";
+
+        try {
+            return $this->queryPreparedRows($query, [$value]);
+        } catch (\RuntimeException) {
+            $this->message = $this->Error();
+            return 0;
+        }
     }
 
     /**

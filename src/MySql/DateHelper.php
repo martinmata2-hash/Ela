@@ -22,7 +22,7 @@ class DateHelper
 	 * @param string $begins
 	 * @param string $ends
 	 * @param string $columnDate
-	 * @return stdClass|number
+	 * @return stdClass|int
 	 * 
 	 */
 	public static function range($begins, $ends, $columnDate)

@@ -1,8 +1,8 @@
 <?php 
 namespace Marve\Ela\Validation;
 
-use Marve\Ela\Core\Model;
 use Marve\Ela\Validation\Interfaces\RuleInterface;
+use Marve\Ela\Validation\Interfaces\ValidationModelInterface;
 
 class MinRule implements RuleInterface
 {
@@ -11,12 +11,14 @@ class MinRule implements RuleInterface
     {
         $this->min = $min;
     }
-    public function passes(mixed $value,  ?Model $modelo = null): bool 
+    public function passes(mixed $value, ?ValidationModelInterface $modelo = null): bool
     { 
-        if(is_numeric((float)$value))
+        if (is_numeric($value)) {
             return $value >= $this->min;
-        elseif(is_string((string)$value))
+        }
+        if (is_string($value)) {
             return strlen($value) >= $this->min;
+        }
         return false;
     }
 

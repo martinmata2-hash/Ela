@@ -1,0 +1,6 @@
+vendor/*
+/composer.lock
+# Ignorar archivos Markdown
+*.md
+# Conservar instrucciones generales
+!AGENTS.md

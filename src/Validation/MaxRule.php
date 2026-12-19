@@ -1,8 +1,8 @@
 <?php 
 namespace Marve\Ela\Validation;
 
-use Marve\Ela\Core\Model;
 use Marve\Ela\Validation\Interfaces\RuleInterface;
+use Marve\Ela\Validation\Interfaces\ValidationModelInterface;
 
 class MaxRule implements RuleInterface
 {
@@ -12,12 +12,14 @@ class MaxRule implements RuleInterface
     {
         $this->max = $max;
     }
-    public function passes(mixed $value,  ?Model $model = null): bool 
+    public function passes(mixed $value, ?ValidationModelInterface $model = null): bool
     { 
-        if(is_numeric((float)$value))
+        if (is_numeric($value)) {
             return $value <= $this->max;
-        elseif(is_string((string)$value))
-            return strlen($value) >= $this->max;
+        }
+        if (is_string($value)) {
+            return strlen($value) <= $this->max;
+        }
         return false;
     }
 

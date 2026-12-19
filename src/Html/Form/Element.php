@@ -6,38 +6,31 @@ use Marve\Ela\Html\ElementValidation;
 
 class Element extends ElementValidation
 {
-    /**
-     * 
-     * @var string
-     */
-    protected $list;
-    /**
-     * 
-     * @var string
-     */
-    protected $name;
-    /**
-     * 
-     * @var string
-     */
-    protected $id;    
-    /**
-     * 
-     * @var string
-     */
-    protected $data;
-    /**
-     * 
-     * @var string
-     */
-    protected $title;
-    
-    protected $hiddenElement;
-    
-   
+    protected $list = "";
+    protected $name = "";
+    protected $id = "";
+    protected $data = null;
+    protected $title = "";
+    protected $hiddenElement = [];
+
     public function __construct()
     {                             
-        $this->hiddenElement = array();
+        $this->hiddenElement = [];
+    }
+
+    protected function renderHiddenElements(): string
+    {
+        $html = "";
+        foreach ($this->hiddenElement as $hidden) {
+            $html .= "<input type=\"hidden\""
+                . $this->setArgument("class", $hidden["class"])
+                . $this->setArgument("name", $hidden["name"])
+                . $this->setArgument("id", $hidden["id"])
+                . $this->setArgument("value", $hidden["value"])
+                . ">";
+        }
+
+        return $html;
     }
 
     /**
@@ -52,8 +45,8 @@ class Element extends ElementValidation
     { 
         $this->name = $name;
         $this->id = $id;
-        $this->clases = $clases;        
-        $this->title = $title;       
+        $this->clases = $clases;
+        $this->title = $title;
     }
 
     /**

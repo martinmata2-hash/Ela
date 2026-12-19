@@ -1,15 +1,18 @@
 <?php 
 namespace Marve\Ela\Validation;
 
-use Marve\Ela\Core\Model;
 use Marve\Ela\Validation\Interfaces\RuleInterface;
+use Marve\Ela\Validation\Interfaces\ValidationModelInterface;
 
 class RequiredRule implements RuleInterface
 {
 
-    public function passes(mixed $value, ?Model $modelo = null): bool 
+    public function passes(mixed $value, ?ValidationModelInterface $modelo = null): bool
     { 
-        return isset($value) && trim((string)$value) !== "";
+        if ($value === null || (!is_string($value) && !is_numeric($value) && !is_bool($value))) {
+            return false;
+        }
+        return trim((string) $value) !== "";
     }
 
     public function message(string $atribute, array &$messages = []): array 

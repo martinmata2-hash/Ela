@@ -1,19 +1,21 @@
 <?php
 /**
- * Router para MVC 
+ * Router para MVC
  */
 namespace Marve\Ela\Core;
 
 use App\Core\MainPage;
 use App\Middleware\Middleware;
+use InvalidArgumentException;
+use LogicException;
+use RuntimeException;
+use Throwable;
 
-global $params;
 class Router
 {
     protected $routes = [];
-   
+
     /**
-     * Summary of add
      * @param string $method
      * @param string $uri
      * @param string $controller
@@ -21,19 +23,26 @@ class Router
      */
     public function add($method, $uri, $controller)
     {
+        if (
+            !is_string($method) || $method === ''
+            || !is_string($uri) || $uri === ''
+            || !is_string($controller) || $controller === ''
+        ) {
+            throw new InvalidArgumentException('Method, URI and controller must be non-empty strings.');
+        }
+
         $this->routes[] = [
             'uri' => $uri,
             'controller' => $controller,
-            'method' => $method,
-            'middleware' => "",
-            'data'=> []
+            'method' => strtoupper($method),
+            'middleware' => '',
+            'data' => [],
         ];
 
         return $this;
     }
 
     /**
-     * Summary of get
      * @param string $uri
      * @param string $controller
      * @return Router
@@ -44,7 +53,6 @@ class Router
     }
 
     /**
-     * Summary of post
      * @param string $uri
      * @param string $controller
      * @return Router
@@ -55,7 +63,6 @@ class Router
     }
 
     /**
-     * Summary of delete
      * @param string $uri
      * @param string $controller
      * @return Router
@@ -76,81 +83,134 @@ class Router
     }
 
     /**
-     * Summary of middleware
-     * @param mixed $key
-     * @param mixed $data
+     * @param string $key
+     * @param array $data
      * @return static
      */
-    public function middleware($key,$data)
+    public function middleware($key, $data)
     {
-        $this->routes[array_key_last($this->routes)]['middleware'] = $key;
-        $this->routes[array_key_last($this->routes)]['data'] = $data;
+        $index = array_key_last($this->routes);
+        if ($index === null) {
+            throw new LogicException('Register a route before attaching middleware.');
+        }
+        if (!is_string($key) || !is_array($data)) {
+            throw new InvalidArgumentException('Middleware key must be a string and data must be an array.');
+        }
+
+        $this->routes[$index]['middleware'] = $key;
+        $this->routes[$index]['data'] = $data;
+
         return $this;
     }
 
     public function route(&$uri, $method)
     {
-
-        foreach ($this->routes as $route) 
-        {
-            $this->params($route['uri'],$uri);    
-            if ($route['uri'] === $uri && $route['method'] === strtoupper($method))
-            {
-                if ($route["middleware"] == "pagina" && $route["data"]["pagina"] == "propia")
-                {
-                    ob_start();
-                    require ($route['controller']);
-                    $html = ob_get_clean();
-                    return $html;
-                }                    
-                //Middleware debe ser implementado en App/Middleware/Middleware
-                elseif (Middleware::resolve($route["middleware"], $route["data"]))
-                {
-                    if (@class_exists("App\\Core\\MainPage"))
-                    {
-                        $PAGINA = new MainPage($uri, $route['controller']);
-                        return $PAGINA->render();
-                    }
-                    return require ($route['controller']);
-                }                
-                else 
-                    $this->abort("401");
-            }
-            
+        if (!is_string($uri) || !is_string($method)) {
+            throw new InvalidArgumentException('URI and HTTP method must be strings.');
         }
 
+        $requestMethod = strtoupper($method);
+
+        foreach ($this->routes as $route) {
+            if ($route['method'] !== $requestMethod) {
+                continue;
+            }
+
+            $routeParams = $this->matchPath($route['uri'], $uri);
+            if ($routeParams === null) {
+                continue;
+            }
+
+            $GLOBALS['params'] = $routeParams;
+
+            if (!Middleware::resolve($route['middleware'], $route['data'])) {
+                $this->abort(401);
+            }
+
+            if (
+                $route['middleware'] === 'pagina'
+                && ($route['data']['pagina'] ?? null) === 'propia'
+            ) {
+                return $this->includeControllerOutput($route['controller']);
+            }
+
+            if (class_exists(MainPage::class)) {
+                $page = new MainPage($uri, $route['controller']);
+                return $page->render();
+            }
+
+            return $this->includeControllerOutput($route['controller']);
+        }
+
+        $GLOBALS['params'] = [];
         $this->abort();
     }
 
-    private function params(&$route, &$uri)
+    private function matchPath(string $routeUri, string $requestUri): ?array
     {
-        global $params;
-         // will store all the parameters value in this array
-         $params = [];
-         $paramMatches = [];
- 
-         // finding if there is any {?} parameter in $route
-         preg_match_all("/(?<={).+?(?=})/", $route, $paramMatches);                   
-         if (empty($paramMatches[0]))
-         {             
-             return;
-         }
-         else
-         {
-            $temp = explode("/",$route);            
-            $tempuri = explode("/",$uri);            
-            if($temp[1] == $tempuri[1] && count($temp) == count($tempuri))
-            {
-                $count = 2;                
-                foreach ($paramMatches[0] as $key => $value) 
-                {
-                    $params[$value] = $tempuri[$count++];                   
+        $routeParts = $this->pathSegments($routeUri);
+        $requestParts = $this->pathSegments($requestUri);
+
+        if (count($routeParts) !== count($requestParts)) {
+            return null;
+        }
+
+        $params = [];
+        foreach ($routeParts as $index => $routePart) {
+            if (preg_match('/^\{([A-Za-z_][A-Za-z0-9_]*)\}$/D', $routePart, $matches)) {
+                $name = $matches[1];
+                if (array_key_exists($name, $params)) {
+                    throw new InvalidArgumentException("Duplicate route parameter: {$name}");
                 }
-                $route = "/".$temp[1];
-                $uri = "/".$tempuri[1];                
+
+                $params[$name] = $requestParts[$index];
+                continue;
             }
-         }
-             
+
+            if ($routePart !== $requestParts[$index]) {
+                return null;
+            }
+        }
+
+        return $params;
+    }
+
+    private function pathSegments(string $uri): array
+    {
+        $path = trim($uri, '/');
+
+        return $path === '' ? [] : explode('/', $path);
+    }
+
+    private function includeControllerOutput(string $file)
+    {
+        if (!is_file($file)) {
+            throw new RuntimeException("Controller file not found: {$file}");
+        }
+
+        $bufferLevel = ob_get_level();
+        if (!ob_start()) {
+            throw new RuntimeException('Could not start output buffering for the controller.');
+        }
+
+        try {
+            $returnValue = require $file;
+            while (ob_get_level() > $bufferLevel + 1) {
+                ob_end_flush();
+            }
+            $output = ob_get_level() > $bufferLevel ? ob_get_clean() : '';
+        } catch (Throwable $exception) {
+            while (ob_get_level() > $bufferLevel) {
+                ob_end_clean();
+            }
+            throw $exception;
+        }
+
+        if (is_string($output) && $output !== '') {
+            return $output;
+        }
+
+        return $returnValue === 1 ? '' : $returnValue;
     }
 
     protected function abort($code = 404)

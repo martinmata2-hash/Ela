@@ -11,9 +11,10 @@ use Marve\Ela\MySql\Interfaces\ListInterface;
 use Marve\Ela\MySql\Pagination;
 use Marve\Ela\MySql\QueryAjax;
 use Marve\Ela\Validation\Validator;
+use Marve\Ela\Validation\Interfaces\ValidationModelInterface;
 use stdClass;
 
-abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInterface
+abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInterface, ValidationModelInterface
 {
     protected static $version = 0;
     public $table;    
@@ -112,6 +113,11 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
      */
     public function isValid($newModel = true)
     {
+        if (!$this->data instanceof stdClass) {
+            $this->message = 'No se han definido los datos que deben validarse.';
+            return false;
+        }
+
         //((validacion de campos))
         if($newModel)
         {
@@ -227,10 +233,38 @@ abstract class ModelAjax extends QueryAjax implements DatabaseInterface, ListInt
      */
     public function exists(string $column, string $valor)
     {
-        $request = $this->query("*", $this->table, "$column = '$valor'");
-        if($request !== 0 && count(value: $request) > 0)
-            return true;
-        else return false;
+        if (!$this->selectDB($this->data_base)) {
+            throw new \RuntimeException('No se pudo seleccionar la base para la consulta de unicidad.');
+        }
+
+        $query = "SELECT 1 FROM " . $this->quoteIdentifierPath($this->table)
+            . " WHERE " . $this->quoteIdentifierPath($column) . " = ? LIMIT 1";
+        $statement = $this->connection->prepare($query);
+        if ($statement === false) {
+            throw new \RuntimeException('No se pudo preparar la consulta de unicidad: ' . $this->connection->error);
+        }
+
+        try {
+            if (!$statement->bind_param('s', $valor) || !$statement->execute() || !$statement->store_result()) {
+                throw new \RuntimeException('No se pudo ejecutar la consulta de unicidad: ' . $statement->error);
+            }
+            return $statement->num_rows > 0;
+        } finally {
+            $statement->close();
+        }
+    }
+
+    private function quoteIdentifierPath(string $identifier): string
+    {
+        $parts = explode('.', $identifier);
+        if ($identifier === '' || in_array('', $parts, true)) {
+            throw new \InvalidArgumentException('El identificador SQL no puede estar vacío.');
+        }
+
+        return implode('.', array_map(
+            static fn(string $part): string => '`' . str_replace('`', '``', $part) . '`',
+            $parts
+        ));
     }
 
     /**

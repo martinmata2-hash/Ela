@@ -1,182 +1,175 @@
 <?php
 namespace Marve\Ela\Html\Table;
 
+use LogicException;
 use Marve\Ela\Html\Interfaces\FormInterface;
 
 class Table extends Tr implements FormInterface
 {
-     /**
-     * 
-     * @var bool
-     */
-    protected $thead;
-    /**
-     * 
-     * @var bool
-     */
-    protected $tbody;
-
-    /**
-     * Summary of title
-     * @var string
-     */
-    protected $title;
-    /**
-     * Summary of name
-     * @var string
-     */
-    protected $name;
-
-    protected $search;
-
+    protected $thead = false;
+    protected $tbody = false;
+    protected $title = "";
+    protected $name = "";
+    protected $search = false;
+    protected $id = "";
+    protected $started = false;
 
     public function __construct()
-    {        
-        $this->thead = false;
-        $this->tbody = false;        
+    {
+        parent::__construct();
     }
 
-    public function fields(string $name, string $id = "", string $title = "", string $clases = "") { }
-    
-
-    public function value($valor = '') { }
-
-
-    /**
-     * Inicia construccion de Tabla
-     * @param string $name 
-     * @param string $id 
-     * @param string $title 
-     * @param string $clases 
-     * @param bool $grid
-     * @return $this 
-     */
-    public function inicio(string $name, string $id = '', string $title = '', string $clases = '', $grid = false, $search = false)
+    public function fields(string $name, string $id = "", string $title = "", string $clases = "")
     {
-        $this->search = $search;
-        $this->gridcss = $grid;
-        $this->title = $title;
-        $this->name = $name;
-        if($this->gridcss)
-            $css = "ui-jqgrid-htable table table-hover";
-        else $css = "table";
-        $this->html = "<table ".$this->setArgument("id",$id)." class='$css $clases'>";        
+        return $this->inicio($name, $id, $title, $clases);
+    }
+
+    public function value($valor = '')
+    {
         return $this;
     }
 
-    /**
-     * thead
-     * @param string $id 
-     * @return $this 
-     */
+    public function inicio(string $name, string $id = '', string $title = '', string $clases = '', $grid = false, $search = false)
+    {
+        $this->name = $name;
+        $this->id = $id;
+        $this->title = $title;
+        $this->search = (bool) $search;
+        $this->gridcss = (bool) $grid;
+        $this->headerTr = false;
+        $this->bodyTr = false;
+        $this->thead = false;
+        $this->tbody = false;
+        $this->started = true;
+
+        $class = $this->gridcss ? "ui-jqgrid-htable table table-hover " . $clases : "table " . $clases;
+        $this->html = "<table"
+            . $this->setArgument("id", $this->id)
+            . $this->setArgument("class", $class)
+            . ">";
+
+        return $this;
+    }
+
     public function header(string $id = "")
     {
-        $this->html .= "<thead ".$this->setArgument("id",$id)." >";
-        $this->thead = true;
+        $this->assertStarted();
+        if ($this->tbody) {
+            throw new LogicException("The table header must be created before the body.");
+        }
+
+        if (!$this->thead) {
+            $this->html .= "<thead" . $this->setArgument("id", $id) . ">";
+            $this->thead = true;
+        }
+
         return $this;
     }
 
     public function htr(string $id = "")
     {
-        if($this->thead)
-        {
-            parent::htr($id);            
-        }        
+        if ($this->thead) {
+            parent::htr($id);
+        }
+
         return $this;
     }
 
-    /**
-     * tbody
-     * @param string $id 
-     * @return $this 
-     */
-    public function body(string $id="")
+    public function body(string $id = "")
     {
-        if($this->thead)
-        {
-            if($this->headerTr)
-            {
+        $this->assertStarted();
+        if ($this->thead) {
+            if ($this->headerTr) {
+                $this->html .= "</tr>";
                 $this->headerTr = false;
-                $this->html .="</tr>";
             }
             $this->html .= "</thead>";
             $this->thead = false;
         }
-        $this->tbody = true;
-        $this->html .= "<tbody ".$this->setArgument("id",$id)." >";
+
+        if (!$this->tbody) {
+            $this->tbody = true;
+            $this->html .= "<tbody" . $this->setArgument("id", $id) . ">";
+        }
+
         return $this;
     }
 
-    /**
-     * tr dentro de tbody
-     * @param string $txt 
-     * @param string $id 
-     * @return $this 
-     */
     public function tr(string $id = "", string $clase = "")
     {
-        if(!$this->thead && $this->tbody)
-        {
+        if (!$this->thead && $this->tbody) {
             parent::tr($id, $clase);
-        }        
+        }
+
         return $this;
     }
 
-    /**
-     * Summary of th
-     * @param mixed $width
-     * @param string $txt
-     * @param string $id
-     * @param int $span
-     * @param FormInterface|null $elemento
-     * @return static
-     */
     public function th($width, string $txt = "", string $id = "", int $span = 1, ?FormInterface $elemento = null, $class = "")
     {
-        if($this->thead)
-        {
-            parent::th($width,$txt,$id,$span,$elemento);            
+        if ($this->thead) {
+            parent::th($width, $txt, $id, $span, $elemento, $class);
         }
+
         return $this;
     }
 
-    /**
-     * Summary of addBody
-     * @param mixed $html
-     * @return static
-     */
     public function addBody($html)
     {
-        if(!$this->thead && $this->tbody)
-        {
+        if ($this->tbody) {
+            if (!is_string($html)) {
+                throw new \InvalidArgumentException("Raw table body content must be a string.");
+            }
             $this->html .= $html;
         }
+
         return $this;
     }
 
-    /**
-     * Regresa la Tabla terminada
-     * @return string 
-     */
-    public function render($grid = false) 
-    { 
-        if($this->tbody)
-        {
-            if($this->bodyTr)
-                $this->html .= "</tr></tbody>";
-            
-            $this->html .= "</table>";
+    public function render($grid = false)
+    {
+        $this->assertStarted();
+        $tableHtml = $this->html;
+
+        if ($this->headerTr) {
+            $tableHtml .= "</tr>";
         }
-        if($this->gridcss)
-                return "
-                <div class='ui-jqgrid ui-widget ui-widget-content ui-corner-all ui-jqgrid-resp'>
-                <div class='ui-jqgrid-titlebar ui-jqgrid-caption ui-widget-header ui-corner-top ui-helper-clearfix table-responsive'>
-                <span class='ui-jqgrid-title'><h6>$this->title</h6></span>  <span class='float-end'><input placeholder='Buscar por nombre' type='text' class='form-control'></span></div>$this->html </div>
-        ";
-        elseif($this->search)         
-            return "<div class='table-responsive'><span class='ui-jqgrid-title'><h6>$this->title</h6></span>  <span class='float-end'><input placeholder='Buscar por nombre' type='text' class='form-control'></span>$this->html </div>";        
-        else 
-            return "<div class='table-responsive'><span class='ui-jqgrid-title'><h6>$this->title</h6></span> $this->html </div>";        
-        
+        if ($this->thead) {
+            $tableHtml .= "</thead>";
+        }
+        if ($this->bodyTr) {
+            $tableHtml .= "</tr>";
+        }
+        if ($this->tbody) {
+            $tableHtml .= "</tbody>";
+        }
+        $tableHtml .= "</table>";
+
+        $showGrid = $this->gridcss || (bool) $grid;
+        $title = $this->title === "" ? "" : "<span class=\"ui-jqgrid-title\"><h6>"
+            . $this->escapeHtml($this->title)
+            . "</h6></span>";
+        $search = $this->search
+            ? "<span class=\"float-end\"><input placeholder=\"Buscar por nombre\" type=\"text\" class=\"form-control\"></span>"
+            : "";
+
+        if ($showGrid) {
+            return "<div class=\"ui-jqgrid ui-widget ui-widget-content ui-corner-all ui-jqgrid-resp\">"
+                . "<div class=\"ui-jqgrid-titlebar ui-jqgrid-caption ui-widget-header ui-corner-top ui-helper-clearfix table-responsive\">"
+                . $title . $search . $tableHtml . "</div></div>";
+        }
+
+        return "<div class=\"table-responsive\">" . $title . $search . $tableHtml . "</div>";
+    }
+
+    public function renderSimple()
+    {
+        return $this->render();
+    }
+
+    private function assertStarted(): void
+    {
+        if (!$this->started) {
+            throw new LogicException("Call inicio() or fields() before building or rendering the table.");
+        }
     }
 }

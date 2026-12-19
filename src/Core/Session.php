@@ -129,15 +129,26 @@ class Session
 
      public static function setCsrf()
     {
+         self::assertSessionActive();
+
         if(!isset($_SESSION["CSRF"]))
-            $_SESSION["CSRF"] = session_id();        
+            $_SESSION["CSRF"] = bin2hex(random_bytes(32));
     }
      public static function getCsrf()
     {
+         self::assertSessionActive();
+
         if(!isset($_SESSION["CSRF"]))
-            $_SESSION["CSRF"] = session_id();
+            self::setCsrf();
         return self::get("CSRF");
     }
+
+     private static function assertSessionActive(): void
+     {
+         if (session_status() !== PHP_SESSION_ACTIVE) {
+             throw new \LogicException('Debe iniciarse la sesión antes de gestionar el token CSRF.');
+         }
+     }
 
     public static function getPacCredenciales()
     {

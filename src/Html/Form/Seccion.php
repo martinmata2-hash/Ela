@@ -1,6 +1,7 @@
 <?php
 namespace Marve\Ela\Html\Form;
 
+use InvalidArgumentException;
 use Marve\Ela\Html\Interfaces\FormInterface;
 
 /**
@@ -13,6 +14,7 @@ class Seccion extends Element implements FormInterface
      * @var string
      */
     protected $valor;
+    protected $sectionMode;
        
     /**
      * Agrega diviciones a la forma
@@ -22,6 +24,7 @@ class Seccion extends Element implements FormInterface
     {
         parent::__construct();       
         $this->valor = "4";
+        $this->sectionMode = null;
     }
 
     /**
@@ -45,23 +48,46 @@ class Seccion extends Element implements FormInterface
      */
     public function value($value='')
     {                
-        $this->valor = $value;
+        $validInteger = is_int($value)
+            || (is_string($value) && preg_match('/^\d+$/D', $value));
+        if (!$validInteger || !in_array((int) $value, [1, 2, 3, 4, 6, 12], true)) {
+            throw new InvalidArgumentException("Section width must be a divisor of 12 between 1 and 12.");
+        }
+
+        $this->valor = (int) $value;
+        return $this;
+    }
+
+    public function openSection()
+    {
+        $this->sectionMode = "open";
+        return $this;
+    }
+
+    public function closeSection()
+    {
+        $this->sectionMode = "close";
         return $this;
     }
 
     public function render() 
     { 
-        if($this->name == "inicio")
-            return "<div class='col-md-$this->valor $this->clases' 
-                ".$this->setArgument("id",$this->id)." >
-                ".(($this->title !== "")?"<h3>$this->title</h3>":"")." ";
+        $opensSection = $this->sectionMode === null
+            ? $this->name === "inicio"
+            : $this->sectionMode === "open";
+        if($opensSection)
+            return "<div"
+                . $this->setArgument("class", "col-md-" . $this->valor . " " . $this->clases)
+                . $this->setArgument("id", $this->id)
+                . ">"
+                . ($this->title !== "" ? "<h3>" . $this->escapeHtml($this->title) . "</h3>" : "");
         else return "</div>";
     }
     
     
     public function renderSimple() 
     { 
-        return "No esta implementado";
+        return $this->render();
     }
 
 }

@@ -1,6 +1,8 @@
 <?php
 namespace Marve\Ela\MySql;
 
+use LogicException;
+use Marve\Ela\Core\DotEnv;
 use Marve\Ela\MySql\Single;
 
 abstract class ConnectionSingleton extends Single
@@ -9,13 +11,12 @@ abstract class ConnectionSingleton extends Single
     protected $data_base;
     public function __construct(string $data_base)
     {
-        $this->connection = $this->getConnection(); 
-        if(!$this->connection->select_db($data_base))
-        {
-            $this->createDB($data_base);
-            $this->connection->select_db($data_base);
+        if ($data_base === "") {
+            $data_base = DotEnv::getDB();
         }
+
         $this->data_base = $data_base;
+        $this->connection = Single::getConnection($data_base);
     }
     
     /**
@@ -25,26 +26,20 @@ abstract class ConnectionSingleton extends Single
      */
     protected function isConected(?string $data_base = null):bool
     {
-       if ($data_base !== null) 
-        {
-            $this->data_base = $data_base;
+        if ($data_base !== null && $data_base !== $this->data_base) {
+            throw new LogicException('La conexión no puede cambiar de base de datos.');
         }
+
+        $this->connection = Single::getConnection($this->data_base);
 
         try 
         {
-            $connected = $this->connection->query('SELECT 1') !== false;
+            return $this->connection->query('SELECT 1') !== false;
         } 
         catch (\mysqli_sql_exception) 
         {
-            $connected = false;
+            return false;
         }
-
-        if (!$connected) 
-        {
-            $this->connection = $this->getConnection();
-        }
-
-        return $this->connection->select_db($this->data_base);
     }
     
     /**
@@ -54,8 +49,12 @@ abstract class ConnectionSingleton extends Single
      */
     protected function selectDB(string $data_base):bool
     {
-        $this->data_base = $data_base;
-        return $this->connection->select_db($data_base);
+        if ($data_base !== $this->data_base) {
+            throw new LogicException('La conexión no puede cambiar de base de datos.');
+        }
+
+        $this->connection = Single::getConnection($this->data_base);
+        return true;
     }
     
     /**

@@ -1,8 +1,8 @@
 <?php 
 namespace Marve\Ela\Validation;
 
-use Marve\Ela\Core\Model;
 use Marve\Ela\Validation\Interfaces\RuleInterface;
+use Marve\Ela\Validation\Interfaces\ValidationModelInterface;
 
 class UniqueNullableRule implements RuleInterface
 {
@@ -13,13 +13,13 @@ class UniqueNullableRule implements RuleInterface
         $this->atribute = $atribute;        
     }
 
-    public function passes(mixed $value, ?Model $model = null): bool 
+    public function passes(mixed $value, ?ValidationModelInterface $model = null): bool
     { 
-        if($value === null || $value === '')
+        if ($value === null || $value === '') {
             return true;
-        elseif($model !== null)
-        {            
-            return !$model->exists($this->atribute, $value);
+        }
+        if ($model !== null && $this->atribute !== null && $this->atribute !== '' && is_scalar($value)) {
+            return $model->exists($this->atribute, (string) $value) === false;
         }
         return false;
 

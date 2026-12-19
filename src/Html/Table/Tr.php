@@ -1,138 +1,108 @@
 <?php
-
 namespace Marve\Ela\Html\Table;
 
+use InvalidArgumentException;
 use Marve\Ela\Html\ElementValidation;
 use Marve\Ela\Html\Interfaces\FormInterface;
+use RuntimeException;
 
 class Tr extends ElementValidation
 {
-    /**
-     * 
-     * @var bool
-     */    
-    protected $headerTr;    
-    /**
-     * 
-     * @var bool
-     */
-    protected $bodyTr;
+    protected $headerTr = false;
+    protected $bodyTr = false;
+    protected $html = "";
+    protected $gridcss = false;
 
-    /**
-     * 
-     * @var string
-     */
-    protected $html;
-
-    /**
-     * 
-     * @var bool
-     */
-    protected $gridcss;
     public function __construct()
-    {        
+    {
         $this->headerTr = false;
-        $this->bodyTr = false;   
+        $this->bodyTr = false;
         $this->gridcss = false;
+        $this->html = "";
     }
 
-    /**
-     * tr tag en theade
-     * @param string $id 
-     * @return $this 
-     */
     public function htr(string $id = "")
     {
-       $this->headerTr = true;
-        if($this->gridcss)
-            $css = "class='ui-jqgrid-labels'";
-        else $css = "";
-        $this->html .= "<tr $css ".$this->setArgument("id",$id)." >";                
+        $this->headerTr = true;
+        $this->html .= "<tr"
+            . $this->setArgument("class", $this->gridcss ? "ui-jqgrid-labels" : null)
+            . $this->setArgument("id", $id)
+            . ">";
         return $this;
     }
 
-    /**
-     * Summary of th
-     * @param mixed $width
-     * @param string $txt
-     * @param string $id
-     * @param int $span
-     * @param FormInterface|null $elemento
-     * @return static
-     */
     public function th($width, string $txt = "", string $id = "", int $span = 1, ?FormInterface $elemento = null, $class = "")
     {
-        if($this->headerTr)
-        {
-            $elementos = "";
-            if($elemento != null)
-                $elementos = $elemento->renderSimple();
-            if($this->gridcss)
-                $css = "class='ui-state-default ui-th-column ui-th-ltr $class'";
-            else 
-                $css = "class='$class'";
-            $this->html .= "<th $css width='$width' ".$this->setArgument("id",$id). 
-            " ".$this->setArgument("span", $span).">"
-             ." $txt $elementos </th>";
+        if ($this->headerTr) {
+            if ($span < 1) {
+                throw new InvalidArgumentException("Table header colspan must be greater than zero.");
+            }
+
+            $classes = $this->gridcss
+                ? "ui-state-default ui-th-column ui-th-ltr " . $class
+                : $class;
+            $elementos = $elemento === null ? "" : $this->renderElement($elemento);
+
+            $this->html .= "<th"
+                . $this->setArgument("class", $classes)
+                . $this->setArgument("width", $width)
+                . $this->setArgument("id", $id)
+                . $this->setArgument("colspan", $span)
+                . ">" . $this->escapeHtml($txt) . $elementos . "</th>";
         }
+
         return $this;
     }
 
-    /**
-     * tr dentro de tbody
-     * @param string $class 
-     * @param string $id 
-     * @return $this 
-     */
-    public function tr(string $id = "", string $class="") 
-    {        
-        if($this->bodyTr)
-        {
-            $this->html .= "</tr><tr ".$this->setArgument("id",$id)." ".$this->setArgument("class",$class)." >";
-        }
-        else
-        {
-            $this->bodyTr = true;
-            $this->html .= "<tr ".$this->setArgument("id",$id)." ".$this->setArgument("class",$class).">";
-        }                
-        return $this;
-    }
-
-    /**
-     * Summary of td
-     * @param string $txt
-     * @param string $id
-     * @param int $span
-     * @param FormInterface|null $elemento
-     * @return static
-     */
-    public function td(string $txt = "", string $id = "", int $span= 1, FormInterface $elemento = null, $class = "")
+    public function tr(string $id = "", string $class = "")
     {
-        if($this->bodyTr)
-        {
-            $hide = "";
-            if($span == 0)
-            {
-                $span = 1;
-                $hide = " style='display:none;' ";                
-            }            
-            $elementos = "";
-            if($elemento !== null)
-                $elementos = $elemento->renderSimple();
-            $this->html .= "<td ".$this->setArgument("id",$id). 
-            " ".$this->setArgument("colspan", $span)." $hide ".$this->setArgument("class", $class).">"
-            ." $txt $elementos </td>";
-        }        
+        if ($this->bodyTr) {
+            $this->html .= "</tr>";
+        }
+
+        $this->bodyTr = true;
+        $this->html .= "<tr"
+            . $this->setArgument("id", $id)
+            . $this->setArgument("class", $class)
+            . ">";
+
         return $this;
+    }
+
+    public function td(string $txt = "", string $id = "", int $span = 1, ?FormInterface $elemento = null, $class = "")
+    {
+        if ($this->bodyTr) {
+            if ($span < 0) {
+                throw new InvalidArgumentException("Table cell colspan cannot be negative.");
+            }
+
+            $hidden = $span === 0;
+            $colspan = $hidden ? 1 : $span;
+            $elementos = $elemento === null ? "" : $this->renderElement($elemento);
+
+            $this->html .= "<td"
+                . $this->setArgument("id", $id)
+                . $this->setArgument("colspan", $colspan)
+                . $this->setArgument("style", $hidden ? "display:none;" : null)
+                . $this->setArgument("class", $class)
+                . ">" . $this->escapeHtml($txt) . $elementos . "</td>";
+        }
+
+        return $this;
+    }
+
+    protected function renderElement(FormInterface $elemento): string
+    {
+        $html = $elemento->renderSimple();
+        if (!is_string($html)) {
+            throw new RuntimeException("Table cell elements must render HTML strings.");
+        }
+
+        return $html;
     }
 
     public function renderSimple()
     {
-        if($this->bodyTr)
-        {
-            $this->html .= "</tr>";
-        }
-        return $this->html;
+        return $this->html . ($this->bodyTr ? "</tr>" : "");
     }
-
 }

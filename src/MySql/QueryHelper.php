@@ -47,6 +47,11 @@ class QueryHelper extends Query
      * @var mixed
      */
     protected $limit;
+    /**
+     * Valores enlazados a los marcadores de Condition().
+     * @var array
+     */
+    protected $conditionParams = [];
 
     public function __construct($table, $data_base)
     {
@@ -81,13 +86,15 @@ class QueryHelper extends Query
     }
 
     /**
-     * Considion de la busqueda
-     * @param string $condition 
-     * @return $this 
+     * Define la condición y los valores que se enlazan a sus marcadores.
+     * @param string $condition
+     * @param array $params
+     * @return $this
      */
-    public function Condition($condition)
+    public function Condition($condition, array $params = [])
     {
         $this->condition = $condition;
+        $this->conditionParams = $params;
         return $this;
     }
 
@@ -178,6 +185,15 @@ class QueryHelper extends Query
      */
     public function Render()
     {
+        if ($this->conditionParams !== []) {
+            $query = "SELECT " . $this->columns . " FROM " . $this->table;
+            if ($this->condition != "0") $query .= " WHERE " . $this->condition;
+            if ($this->group != "0") $query .= " GROUP BY " . $this->group;
+            if ($this->order != "0") $query .= " ORDER BY " . $this->order;
+            if ($this->limit != "0") $query .= " Limit " . $this->limit;
+            return $this->queryPreparedRows($query, $this->conditionParams);
+        }
+
         return $this->query($this->columns,$this->table, $this->condition, $this->order, $this->group, $this->limit);
     }
 

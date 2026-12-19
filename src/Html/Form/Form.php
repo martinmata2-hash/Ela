@@ -2,76 +2,39 @@
 
 namespace Marve\Ela\Html\Form;
 
+use InvalidArgumentException;
 use Marve\Ela\Core\Session;
-use Marve\Ela\Html\Form\Seccion;
 use Marve\Ela\Html\Interfaces\FormInterface;
 use Marve\Ela\Html\Table\Table;
+use RuntimeException;
 
 class Form extends Element implements FormInterface
 {
-
-    /**
-     * 
-     * @var FormInterface[];
-     */
-    protected $Elements;
-    /**
-     * 
-     * @var int
-     */
+    protected $Elements = [];
     protected $columns;
-    /**
-     * 
-     * @var bool
-     */
     protected $vertical;
-    /**
-     * 
-     * @var string
-     */
     protected $metod;
-    /**
-     * 
-     * @var string
-     */
     protected $action;
-    /**
-     * 
-     * @var string
-     */
     protected $target;
-
-    /**
-     * 
-     * @var bool
-     */
     protected $continue;
-    
     protected $submit;
-
     protected $CSRF;
-
     protected $enctype;
-
     protected $submitButton;
-
     protected $reCaptcha;
-    
-    /**
-     * Summary of __construct
-     * @param int $columns
-     * @param bool $vertical
-     * @param bool $continue
-     * @param string $base_datos
-     */
-    public function __construct( int $columns,bool $vertical = false, bool $continue = false)
+
+    public function __construct(int $columns, bool $vertical = false, bool $continue = false)
     {
-        parent::__construct();                       
+        parent::__construct();
+        if (!in_array($columns, [1, 2, 3, 4, 6, 12], true)) {
+            throw new InvalidArgumentException("Form columns must be a divisor of 12 between 1 and 12.");
+        }
+
         $this->columns = $columns;
         $this->vertical = $vertical;
         $this->action = "";
         $this->target = "_self";
-        $this->metod = "get";
+        $this->metod = "post";
         $this->continue = $continue;
         $this->submit = true;
         $this->enctype = false;
@@ -80,73 +43,54 @@ class Form extends Element implements FormInterface
         $this->reCaptcha = "";
     }
 
-    /**
-     * Summary of fields
-     * @param string $name
-     * @param string $id
-     * @param string $title
-     * @param string $clases
-     * @return static
-     */
     public function fields(string $name, string $id = '', string $title = '', string $clases = '')
-    { 
-        parent::fields($name,$id,$title,$clases);              
+    {
+        parent::fields($name, $id, $title, $clases);
         return $this;
     }
 
-    /**
-     * No es usado de momento
-     * @param string $valor <b> default es get 
-     * @return mixed 
-     */
-    public function value($valor='')
+    public function value($valor = '')
     {
-        //no aplica 
+        return $this;
     }
 
-
-    /**
-     * Forma con archivos
-     * @return static
-     */
     public function encType()
     {
         $this->enctype = true;
         return $this;
     }
-    
-    /**
-     * No incluir boton de submit y
-     * @param bool $CSRF incluir campo CDRF para verificacion
-     * @return static
-     */
-    public function noSubmit(bool $CSRF = true) 
+
+    public function noSubmit(bool $CSRF = true)
     {
         $this->submit = false;
-        if($CSRF == false)
+        if ($CSRF === false) {
             $this->CSRF = false;
+        }
         return $this;
     }
 
-    /**
-     * Que el boton tenga un titulo distinto a archivar
-     * @param mixed $label default es archivar
-     * @return static
-     */
     public function sumitButtonLabel($label)
     {
         $this->submitButton = $label;
         return $this;
     }
-    /**
-     * Quien procesa la peticion y donde se muestra
-     * @param string $action <b> /Pagina 
-     * @param string $target <b> default _self
-     * @param string $metod <b> method default get
-     * @return $this 
-     */
-    public function action($action, $target = "_self", $metod = "get")
+
+    public function submitButtonLabel($label)
     {
+        return $this->sumitButtonLabel($label);
+    }
+
+    public function action($action, $target = "_self", $metod = "post")
+    {
+        if (!is_string($action) || !is_string($target) || !is_string($metod)) {
+            throw new InvalidArgumentException("Form action, target and method must be strings.");
+        }
+
+        $metod = strtolower($metod);
+        if (!in_array($metod, ["get", "post"], true)) {
+            throw new InvalidArgumentException("HTML forms support GET or POST methods.");
+        }
+
         $this->action = $action;
         $this->target = $target;
         $this->metod = $metod;
@@ -155,92 +99,106 @@ class Form extends Element implements FormInterface
 
     public function captcha($sitekey)
     {
-        $this->reCaptcha = $sitekey;
-    }
-    /**
-     * Muestra la forma y sus elementos
-     * @return string 
-     */
-    public function render() 
-    { 
-        $divicion = $this->columns;
-        $columns = 12/intval($divicion);
-        if($this->vertical)
-        {           
-            $verticales = intval(round(count($this->Elements)/$divicion));
+        if (!is_string($sitekey)) {
+            throw new InvalidArgumentException("The CAPTCHA site key must be a string.");
         }
-        else $verticales = 1;
-        if($this->enctype)
-            $enctype = " enctype = 'multipart/form-data'";
-        else $enctype = "";
-        $html = "
-        <h3>$this->title</h3>
-        <form id='$this->id' $enctype class='$this->clases' method='$this->metod' action='$this->action', target='$this->target' 
-        aria-autocomplete='none' autocomplete='off' >
-            <div class='row gx-3 justify-content-center $this->clases'>";      
-         if($this->CSRF) $html .=   "<input id='CSRF' type='hidden' value='".Session::getCsrf()."'/>";
 
-        $counter = $verticales;
-        $elementos = 0;
-        foreach ($this->Elements as $key => $value) 
-        {                        
-            if($counter % $verticales == 0 && $this->continue == false)
-            {        
-                if(!$value instanceof Seccion && !$value instanceof Table)
-                    $html .= "<div class='col-md-$columns'>";
-            }
-            $counter++;
-            $elementos++;
-            //if($value instanceof Seccion)
-                //$value->value($columns);
-            $html .= $value->render();
-            if($counter % $verticales == 0  && $this->continue == false)    
-            {          
-                if(!$value instanceof Seccion && !$value instanceof Table)  
-                    $html .= "</div>";            
-            }
-            elseif($elementos == count($this->Elements) && $counter %  $verticales != 0)
-                $html .= "</div>";            
-        }
-        if($this->submit)
-        {
-            $captcha = "";            
-            if(strlen($this->reCaptcha) > 10)
-            {                                
-                $captcha = "<div class='g-recaptcha justify-content-center' data-sitekey = '$this->reCaptcha'></div>";
-            }
-            $html .= "
-            <div class='col-md-12'>
-                <!-- Submit Button-->
-                
-                <div class='col-md-4 mx-auto d-block col-auto button-group text-center'>         
-                    $captcha               
-                    <button class='btn btn-primary archivar ' id='submit$this->name' type='submit'>$this->submitButton</button>
-                    <!-- <button class='btn btn-danger' id='reset$this->name' type='reset'>Reset</button> -->
-                </div>    			
-            </div>";
-        }
-        $html .= "</div></form>";
-        return $html;
+        $this->reCaptcha = $sitekey;
+        return $this;
     }
-    
-    /**
-     * Agregar los elementos a la forma
-     * @param FormInterface $elemento
-     * @return void
-     */
+
+    public function render()
+    {
+        $columnWidth = intdiv(12, $this->columns);
+        $itemsPerColumn = $this->vertical
+            ? max(1, (int) ceil(count($this->Elements) / $this->columns))
+            : 1;
+        $enctype = $this->enctype ? "multipart/form-data" : null;
+
+        $html = "<h3>" . $this->escapeHtml($this->title) . "</h3>"
+            . "<form"
+            . $this->setArgument("id", $this->id)
+            . $this->setArgument("class", $this->clases)
+            . $this->setArgument("method", $this->metod)
+            . $this->setUrlArgument("action", $this->action, ["http", "https"])
+            . $this->setArgument("target", $this->target)
+            . $this->setArgument("enctype", $enctype)
+            . $this->setArgument("autocomplete", "off")
+            . $this->setArgument("aria-autocomplete", "none")
+            . ">"
+            . "<div" . $this->setArgument("class", "row gx-3 justify-content-center " . $this->clases) . ">";
+
+        if ($this->CSRF && $this->metod === "post") {
+            $html .= "<input type=\"hidden\""
+                . $this->setArgument("id", "CSRF")
+                . $this->setArgument("name", "token")
+                . $this->setArgument("value", Session::getCsrf())
+                . ">";
+        }
+
+        $columnOpen = false;
+        $columnItems = 0;
+        foreach ($this->Elements as $element) {
+            $isStructural = $element instanceof Seccion || $element instanceof Table;
+            if ($isStructural && $columnOpen) {
+                $html .= "</div>";
+                $columnOpen = false;
+                $columnItems = 0;
+            }
+
+            if (!$this->continue && !$isStructural && !$columnOpen) {
+                $html .= "<div" . $this->setArgument("class", "col-md-" . $columnWidth) . ">";
+                $columnOpen = true;
+            }
+
+            $rendered = $element->render();
+            if (!is_string($rendered)) {
+                throw new RuntimeException("Form elements must render HTML strings.");
+            }
+            $html .= $rendered;
+
+            if (!$this->continue && !$isStructural) {
+                $columnItems++;
+                if ($columnItems >= $itemsPerColumn) {
+                    $html .= "</div>";
+                    $columnOpen = false;
+                    $columnItems = 0;
+                }
+            }
+        }
+
+        if ($columnOpen) {
+            $html .= "</div>";
+        }
+
+        if ($this->submit) {
+            $captcha = "";
+            if (strlen($this->reCaptcha) > 10) {
+                $captcha = "<div class=\"g-recaptcha justify-content-center\""
+                    . $this->setArgument("data-sitekey", $this->reCaptcha)
+                    . "></div>";
+            }
+            $html .= "<div class=\"col-md-12\"><div class=\"col-md-4 mx-auto d-block col-auto button-group text-center\">"
+                . $captcha
+                . "<button"
+                . $this->setArgument("class", "btn btn-primary archivar")
+                . $this->setArgument("id", "submit" . $this->name)
+                . " type=\"submit\">"
+                . $this->escapeHtml($this->submitButton)
+                . "</button></div></div>";
+        }
+
+        return $html . "</div></form>";
+    }
+
     public function add(FormInterface $elemento)
     {
         $this->Elements[] = $elemento;
+        return $this;
     }
 
-    /**
-     * Mostrar sin css
-     * @return string
-     */
-    public function renderSimple() 
-    { 
-        return "No esta implementado";
+    public function renderSimple()
+    {
+        return $this->render();
     }
-
 }

@@ -71,8 +71,13 @@ class Pagination extends QueryHelper
      */
     public function Pagination($pageRecords = 14, $showTable = false)
     {
+        $pageRecords = filter_var($pageRecords, FILTER_VALIDATE_INT);
+        if ($pageRecords === false || $pageRecords < 1) {
+            $pageRecords = 1; //
+        }
+
         $this->pageRecords = $pageRecords;
-        $this->showTable = $showTable;
+        $this->showTable = (bool) $showTable;
         return $this;
     }
     
@@ -98,106 +103,58 @@ class Pagination extends QueryHelper
         return $this;
     }
     /**
-     * Restaura los datos desde Session
-     * @return bool 
-     */
-    private function GetCache()
-    {        
-        if(Session::get($this->currentPage))
-        {
-            if(Session::get($this->currentPage) == $_SERVER["REDIRECT_URL"])
-            {
-                $data = Session::get($this->currentPage."_data");
-                $this->total = $data["total"];
-                $this->columns = $data["columns"];
-                $this->table = $data["table"];
-                $this->condition = $data["condition"]; 
-                $this->order = $data["order"]; 
-                $this->group = $data["group"]; 
-                $this->limit = $data["limit"];
-                return true;
-            }
-            else
-                return false;
-        }
-        else return false;
-    }
-
-    /**
-     * Archiva los datos en Session
-     * @return void 
-     */
-    private function SetCache()
-    {
-        
-        @Session::set($this->currentPage, $_SERVER["REDIRECT_URL"]);
-        $data["total"] = $this->total;
-        $data["columns"] = $this->columns; 
-        $data["table"] = $this->table;
-        $data["condition"] = $this->condition;
-        $data["order"] = $this->order;
-        $data["group"] = $this->group;
-        $data["limit"] = $this->limit;
-        Session::set($this->currentPage."_data", $data);                    
-    }
-
-    /**
      * Mostrar el paginado numero x a pantalla o regresa datos en array
      * @param int $pageNumber 
      * @return string|array 
      */
     public function Show(int $pageNumber = 1, $grid = false)
-    {        
-        //if(!$this->GetCache())
-        //{
-            $this->Count();
-        //}
-        $plus = $this->total % $this->pageRecords;
-        if($plus != 0)
-            $plus = 1;        
-        $this->totalPages = intval(($this->total/$this->pageRecords)) + $plus;               
-        $inicio = ($pageNumber - 1) * $this->pageRecords; 
-        if($inicio <= 0 )
-            $inicio = "";
-        else $inicio = $inicio." ,";
-        $this->limit = "$inicio $this->pageRecords";        
+    {
+        if ($pageNumber < 1) {
+            throw new \InvalidArgumentException('pageNumber debe ser mayor que cero.');
+        }
+
+        $this->Count();
+        $this->totalPages = (int) ceil($this->total / $this->pageRecords);
+        $pageNumber = $this->totalPages > 0
+            ? min($pageNumber, $this->totalPages)
+            : 1;
+        $this->pageNumber = $pageNumber;
+        $offset = ($pageNumber - 1) * $this->pageRecords;
+        $this->limit = "$offset, $this->pageRecords";
+        $pagination = $this->totalPages > 0
+            ? $this->Boostrap($pageNumber)
+            : "";
+
         if($this->showTable)
-        {            
-            $TABLE = new Table();       
-            $data = parent::Render();
-            if(count($data) > 0)
-            {                       
-                $TABLE->inicio($this->table,"",($this->title)??$this->table, "table-striped", $grid)
-                ->header()->htr();                               
-                foreach ($data as $key => $value) 
-                {                 
-                    foreach ($value as $k => $v) 
-                    {
-                        $TABLE->th("",$k??"");
-                    }     
-                    break;               
+        {
+            $TABLE = new Table();
+            $data = $this->RenderPageData();
+            $title = $this->title ?? $this->table;
+            $TABLE->inicio($this->table, "", $title, "table-striped", $grid)
+                ->header()->htr();
+            foreach ($data as $value) {
+                foreach ($value as $key => $cell) {
+                    $TABLE->th("", (string) $key);
                 }
-                $TABLE->body();
-                foreach ($data as $key => $value) 
-                {
-                    $TABLE->tr();
-                    foreach ($value as $k => $v) 
-                    {
-                        $TABLE->td($v??"");
-                    }                                        
+                break;
+            }
+            $TABLE->body();
+            foreach ($data as $value) {
+                $TABLE->tr();
+                foreach ($value as $cell) {
+                    $TABLE->td((string) ($cell ?? ""));
                 }
             }
-            return $TABLE->render().$this->Boostrap($pageNumber);
+            return $TABLE->render() . $pagination;
         }
-        else
-        {
-            $respuesta["data"] = $this->Render();
-            $respuesta["totalRecords"] = $this->total;
-            $respuesta["pageNumber"] = $pageNumber;
-            $respuesta["totalPages"] = $this->totalPages; 
-            $respuesta["pagination"] = $this->Boostrap($pageNumber);
-        }
-        return $respuesta;
+
+        return [
+            "data" => $this->RenderPageData(),
+            "totalRecords" => $this->total,
+            "pageNumber" => $pageNumber,
+            "totalPages" => $this->totalPages,
+            "pagination" => $pagination,
+        ];
     }
 
     /**
@@ -206,11 +163,24 @@ class Pagination extends QueryHelper
      */
     private function Count()
     {
-        $request  = $this->query("COUNT(*) as total",$this->table, $this->condition, $this->order, $this->group, $this->limit);
-        if($request !== 0 &&count($request) > 0)
-            $this->total = $request[0]->total;
-        else $this->total = 0;
-        $this->SetCache();        
+        $query = "SELECT COUNT(*) AS total FROM (SELECT " . $this->columns
+            . " FROM " . $this->table;
+        if ($this->condition != "0") $query .= " WHERE " . $this->condition;
+        if ($this->group != "0") $query .= " GROUP BY " . $this->group;
+        $query .= ") AS pagination_count";
+
+        $request = $this->queryPreparedRows($query, $this->conditionParams);
+        $this->total = isset($request[0]) ? (int) $request[0]->total : 0;
+    }
+
+    private function RenderPageData(): array
+    {
+        $data = parent::Render();
+        if (!is_array($data)) {
+            $data = [];
+        }
+
+        return $data;
     }
 
     /**
@@ -219,9 +189,9 @@ class Pagination extends QueryHelper
      * @return string 
      */
     private function Boostrap($pageNumber)
-    {                
-        $next = ($this->totalPages == $pageNumber)?$pageNumber:$pageNumber + 1;        
-        $previous = ($pageNumber == 1)?$pageNumber:$pageNumber - 1;
+    {
+        $next = min($pageNumber + 1, $this->totalPages);
+        $previous = max($pageNumber - 1, 1);
         $html = "
         <nav aria-label='Page navigation'>        
             <ul class='pagination justify-content-center'>
@@ -231,7 +201,7 @@ class Pagination extends QueryHelper
                     </a>
                 </li>
                 <li class='page-item'>
-                    <a class='page-link' href='?$this->currentPage=$previous' aria-label='Previous'>
+                    <a class='page-link' href='" . $this->PageUrl($previous) . "' aria-label='Previous'>
                         <span aria-hidden='true'>&laquo;</span>
                         <span class='sr-only'>Previous</span>
                     </a>
@@ -253,13 +223,13 @@ class Pagination extends QueryHelper
                     </li>";
                 }
                 else
-                    $html .= "<li class='page-item'><a class='page-link' href='?$this->currentPage=$i'>$i</a></li>";
+                    $html .= "<li class='page-item'><a class='page-link' href='" . $this->PageUrl($i) . "'>$i</a></li>";
                 if($count == 7)
                     break;
             }
         $html .= "
                 <li class='page-item'>
-                    <a class='page-link' href='?$this->currentPage=$next' aria-label='Next'>
+                    <a class='page-link' href='" . $this->PageUrl($next) . "' aria-label='Next'>
                         <span aria-hidden='true'>&raquo;</span>
                         <span class='sr-only'>Next</span>
                     </a>
@@ -267,5 +237,16 @@ class Pagination extends QueryHelper
             </ul>
       </nav>";
       return $html;
+    }
+
+    private function PageUrl(int $pageNumber): string
+    {
+        $query = $_GET;
+        $query[(string) $this->currentPage] = $pageNumber;
+        return "?" . htmlspecialchars(
+            http_build_query($query, "", "&", PHP_QUERY_RFC3986),
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        );
     }
 }

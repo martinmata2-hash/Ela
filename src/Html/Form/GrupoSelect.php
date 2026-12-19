@@ -1,103 +1,71 @@
 <?php
 namespace Marve\Ela\Html\Form;
 
-use Marve\Ela\Core\ArraytoObject;
+use InvalidArgumentException;
+use Marve\Ela\Html\Interfaces\FormInterface;
 
-class GrupoSelect extends Select
+class GrupoSelect extends Select implements FormInterface
 {
-    protected $icono;
-    protected $link;
-
-    protected $buttonId;
-
     protected $buttons;
     protected $inputs;
-    /**
-     * Summary of __construct
-     * @param string $base_datos
-     */
+
     public function __construct()
     {
-        parent::__construct();       
-        $this->buttons = array();                
-        $this->inputs = array();
+        parent::__construct();
+        $this->buttons = [];
+        $this->inputs = [];
     }
 
-    /**
-     * Agrupa boton
-     * @param string $link 
-     * @param string $icono 
-     * @param string $id 
-     * @param string $onlcik 
-     * @return $this 
-     */
     public function button(string $link, string $icono, string $id, string $onlcik = "")
     {
-        $this->buttons[] = array("link" => $link, "icono" => $icono, "buttonId" => $id, "onclick"=>$onlcik);        
+        if ($onlcik !== "") {
+            throw new InvalidArgumentException("Inline onclick handlers are not supported.");
+        }
+
+        $this->buttons[] = ["link" => $link, "icono" => $icono, "buttonId" => $id];
         return $this;
     }
 
-    /**
-     * Summary of input
-     * @param string $name
-     * @param string $id
-     * @param string $value
-     * @param string $class
-     * @return static
-     */
     public function input(string $name, string $id, string $value, string $class)
     {
-        $this->inputs[] = array("name"=>$name, "id"=>$id, "value"=>$value, "class"=>$class);
+        $this->inputs[] = ["name" => $name, "id" => $id, "value" => $value, "class" => $class];
         return $this;
     }
-    /**
-     * Summary of render
-     * @return string
-     */
-    public function render()
-    {                
-        $html = "        
-        <div class='input-group form-floating mb-3'>
-            <select class='form-select $this->clases' ".$this->setArgument("name",$this->name)." 
-            ".$this->setArgument("id",$this->id)." $this->valid >
-                <option value='0'>Selecciona</option>
-                    $this->list
-            </select>
-            <label for='$this->id'>$this->title</label>";        
-            foreach ($this->inputs as $key => $value) 
-            {
-                $value = ArraytoObject::convertir($value);
-                
-                $html .= "
-                <input class='form-control' id='$value->id' name='$value->name' class='$value->class' value='$value->value' />"; 
-            }
-            foreach ($this->buttons as $key => $value) 
-            {
-                $value = ArraytoObject::convertir($value);
-                if($value->onclick != "")
-                {
-                    $onclick = "onclick='$value->onclick' ";
-                    $box = "";
-                }
-                else 
-                {
-                    $onclick = "";
-                    $box = "box";
-                }
-                $html .= "
-                <span class='input-group-text'> 
-                    <a class='btn btn-primary $box' id='$value->buttonId' href='$value->link' 
-                        $onclick > <i
-                        class='fa $value->icono'></i>
-                    </a>
-                </span>";
-            }
-            $html .= "</div>";          
+
+    protected function renderGroupContent(): string
+    {
+        $html = $this->renderSelectControl();
+        foreach ($this->inputs as $input) {
+            $html .= "<input"
+                . $this->setArgument("class", "form-control " . $input["class"])
+                . $this->setArgument("id", $input["id"])
+                . $this->setArgument("name", $input["name"])
+                . $this->setArgument("value", $input["value"])
+                . ">";
+        }
+
+        foreach ($this->buttons as $button) {
+            $html .= "<span class=\"input-group-text\"><a"
+                . $this->setArgument("class", "btn btn-primary box")
+                . $this->setArgument("id", $button["buttonId"])
+                . $this->setUrlArgument("href", $button["link"])
+                . "><i" . $this->setArgument("class", "fa " . $button["icono"]) . "></i></a></span>";
+        }
+
         return $html;
     }
 
-    public function renderSimple() 
-    { 
-        return "No esta implementado";
+    public function render()
+    {
+        return "<div class=\"input-group form-floating\">"
+            . $this->renderGroupContent()
+            . "<label" . $this->setArgument("for", $this->id) . ">"
+            . $this->escapeHtml($this->title)
+            . "</label></div>";
+    }
+
+    public function renderSimple()
+    {
+        return $this->renderGroupContent();
     }
 }

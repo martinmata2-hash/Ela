@@ -3,47 +3,56 @@ namespace Marve\Ela\MySql;
 
 use Marve\Ela\Core\DotEnv;
 use mysqli;
+use RuntimeException;
 
 class Single
 {
-    private static $instance;
-    /**
-     * Conexion a bd
-     * @var mysqli|null
-     */
-    private $con;
+    /** @var array<string, mysqli> */
+    private static array $connections = [];
     private function __construct(){}
 
-    private static function getInstance()
+    public static function getConnection(?string $data_base = null): mysqli
     {
-        if(self::$instance == null)
-        {            
-            self::$instance = new Single();
-            self::$instance->con = new mysqli(DotEnv::getHost(), DotEnv::getUser(), DotEnv::getPassword(), DotEnv::getDB());
+        $data_base = ($data_base === null || $data_base === "")
+            ? DotEnv::getDB()
+            : $data_base;
+
+        $host = DotEnv::getHost();
+        $user = DotEnv::getUser();
+        $password = DotEnv::getPassword();
+        $key = hash('sha256', implode("\0", [$host, $user, $data_base, $password]));
+
+        if (isset(self::$connections[$key])) {
+            return self::$connections[$key];
         }
-        return self::$instance;
-    }
 
-    private static function initConnection()
-    {
-        $db = self::getInstance();        
-        return $db; 
-    }
+        try {
+            $connection = new mysqli($host, $user, $password, $data_base);
+        } catch (\mysqli_sql_exception $exception) {
+            throw new RuntimeException(
+                'No se pudo establecer la conexión MySQL.',
+                0,
+                $exception
+            );
+        }
 
-    public static function getConnection()
-    {       
-        $db = self::initConnection();
-        return $db->con;       
+        if ($connection->connect_errno !== 0) {
+            $connection->close();
+            throw new RuntimeException('No se pudo establecer la conexión MySQL.');
+        }
+
+        self::$connections[$key] = $connection;
+        return $connection;
     }
 
     /**
-     * Closes the connection (useful for cleanup, e.g., application shutdown).
+     * Cierra las conexiones compartidas.
      */
     public function closeConnection(): void
     {
-        if (self::$instance) {
-            $this::$instance->con->close();
-            $this::$instance = null;
+        foreach (self::$connections as $connection) {
+            $connection->close();
         }
+        self::$connections = [];
     }
 }
