@@ -35,7 +35,7 @@ class Router
             'uri' => $uri,
             'controller' => $controller,
             'method' => strtoupper($method),
-            'middleware' => '',
+            'middlewares' => [],
             'data' => [],
         ];
 
@@ -97,7 +97,7 @@ class Router
             throw new InvalidArgumentException('Middleware key must be a string and data must be an array.');
         }
 
-        $this->routes[$index]['middleware'] = $key;
+        $this->routes[$index]['middlewares'][] = ['key' => $key, 'data' => $data];
         $this->routes[$index]['data'] = $data;
 
         return $this;
@@ -123,14 +123,26 @@ class Router
 
             $GLOBALS['params'] = $routeParams;
 
-            if (!Middleware::resolve($route['middleware'], $route['data'])) {
-                $this->abort(401);
+           $renderOwnPage = false;
+
+            foreach ($route['middlewares'] as $middleware) 
+            {
+                if (!Middleware::resolve($middleware['key'], $middleware['data'])) 
+                {
+                    $this->abort(401);
+                }
+
+                if (
+                    $middleware['key'] === 'pagina'
+                    && ($middleware['data']['pagina'] ?? null) === 'propia'
+                ) 
+                {
+                    $renderOwnPage = true;
+                }
             }
 
-            if (
-                $route['middleware'] === 'pagina'
-                && ($route['data']['pagina'] ?? null) === 'propia'
-            ) {
+            if ($renderOwnPage) 
+            {
                 return $this->includeControllerOutput($route['controller']);
             }
 
